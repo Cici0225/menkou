@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="门口">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>门口</title>
+<style>
+:root{
+  --ink:#1c1c1e; --dim:#66686f; --faint:#8a8c94; --ink3:#8a8c94;
+  --blue:#0a56a8; --blue-bg:#dbeeff;
+  --green:#1c7529; --green-bg:#dcf5df;
+  --red:#c22b1e; --red-bg:#ffe3df;
+  --amber:#8a6a00;
+  --fill:#f3f4f8; --fill-2:#eceef4;
+  --stroke:rgba(60,70,110,.10); --stroke-2:rgba(60,70,110,.16);
+  --r:24px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:150px;z-index:39;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.86) 62%,#fff)}
+body{
+  margin:0;min-height:100vh;color:var(--ink);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+  letter-spacing:-.01em;
+  background:#fff;
+  padding:0 18px calc(env(safe-area-inset-bottom) + 108px);
+  overflow-x:hidden;
+}
+
+/* ===== 顶栏：分段控件（吸顶） ===== */
+header{position:sticky;top:0;z-index:40;
+  margin:0 -18px;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;
+  background:linear-gradient(180deg,#fff 62%,rgba(255,255,255,0));
+  backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
+  border-bottom:.5px solid rgba(60,70,110,.06)}
+h1{display:none}
+
+/* ===== 底部悬浮栏 ===== */
+.tabbar{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 14px);isolation:isolate;
+  z-index:50;display:flex;gap:6px;padding:7px;border-radius:30px;
+  background:rgba(255,255,255,.94);
+  border:1px solid var(--stroke-2);
+  box-shadow:inset 0 1px 0 #fff, 0 18px 44px -18px rgba(30,40,90,.30);
+  backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%)}
+.tabbar button{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;
+  padding:13px 4px;border:0;background:none;color:var(--faint);
+  font:500 10.5px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:0;
+  border-radius:24px;transition:transform .18s cubic-bezier(.2,.8,.3,1),color .25s}
+.tabbar button:active{transform:scale(.94)}
+.tabbar button.on{color:var(--blue)}
+.tab-ind{position:absolute;z-index:0;top:7px;bottom:7px;left:0;border-radius:24px;background:var(--blue-bg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+  transition:transform .48s cubic-bezier(.3,1.35,.45,1),width .48s cubic-bezier(.3,1.35,.45,1)}
+.tabbar svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.pop{animation:pop .5s cubic-bezier(.3,1.4,.4,1)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.22)}70%{transform:scale(.94)}100%{transform:scale(1)}}
+.spin{animation:sp .7s linear}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* 页面切换：设置页从右推入，返回时主页面从左淡入 */
+.push-in{animation:pushIn .42s cubic-bezier(.2,.8,.2,1)}
+.pop-in{animation:popIn .34s cubic-bezier(.2,.8,.2,1)}
+@keyframes pushIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.btns{display:flex;flex-direction:column;gap:10px}
+
+/* 状态标签 */
+#st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--dim);
+  padding:6px 12px;border-radius:999px;background:var(--fill);border:1px solid var(--stroke)}
+#st::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--faint);transition:.3s}
+#st.ok{color:var(--green);background:var(--green-bg);border-color:rgba(28,117,41,.14)}
+#st.ok::before{background:var(--green)}
+#st.bad{color:var(--red);background:var(--red-bg);border-color:rgba(194,43,30,.14)}
+#st.bad::before{background:var(--red)}
+
+/* 玻璃容器 */
+.glass{
+  background:rgba(255,255,255,.96);
+  border:1px solid var(--stroke);
+  border-radius:var(--r);
+  backdrop-filter:blur(30px) saturate(180%);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 #fff, inset 0 -1px 0 rgba(60,70,110,.05), 0 14px 34px rgba(30,40,90,.10);
+  overflow:hidden;
+}
+
+/* 画面卡 */
+#viewMain > .stage{margin-top:12px}
+.stage{margin-bottom:18px;position:relative;overflow:hidden}
+video{width:100%;aspect-ratio:3/4;background:#000;display:none;object-fit:cover}
+#img{display:none;width:100%;max-height:52vh;object-fit:cover}
+.ph{aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;color:var(--ink3);font-size:14px;letter-spacing:.02em}
+.ph .ico{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;color:#6b6d75;
+  background:linear-gradient(160deg,#f7f8fc,#e9ecf5);
+  border:1px solid var(--stroke-2);box-shadow:inset 0 1px 0 #fff, 0 6px 16px rgba(30,40,90,.08)}
+.ph.hide{display:none}
+.stage .cap{
+  display:flex;align-items:center;gap:10px;padding:13px 16px;font-size:13.5px;color:var(--dim);
+  border-top:1px solid rgba(60,70,110,.07);background:rgba(243,244,248,.75)}
+.stage .cap b{font-weight:700;color:#3a3f6b; font-size:12.5px;letter-spacing:.02em;
+  padding:3px 9px;border-radius:9px;background:var(--blue-bg);flex:none}
+#now{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 顶栏分段控件：白色滑块随选中项弹性移动 */
+.seg{position:relative;display:flex;gap:4px;padding:4px;border-radius:999px;
+  background:var(--fill-2);border:1px solid var(--stroke-2);
+  box-shadow:inset 0 1px 2px rgba(30,40,90,.05), 0 10px 26px -18px rgba(30,40,90,.35)}
+.seg-ind{position:absolute;top:4px;left:0;height:calc(100% - 8px);border-radius:999px;background:#fff;
+  box-shadow:0 1px 0 #fff inset,0 5px 14px -6px rgba(30,40,90,.35);
+  transition:transform .48s cubic-bezier(.3,1.35,.45,1),width .48s cubic-bezier(.3,1.35,.45,1)}
+.seg button{position:relative;z-index:1;flex:1;min-height:44px;border:none;background:none;color:var(--dim);
+  font:inherit;font-size:13.5px;font-weight:500;padding:8px 4px;border-radius:999px;cursor:pointer;
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),color .25s}
+.seg button.on{color:var(--ink);font-weight:600}
+.seg button:active{transform:scale(.96)}
+
+/* 记录卡 */
+#recCard{border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.rec{display:flex;align-items:center;gap:12px;padding:15px 18px;position:relative;cursor:pointer;
+  border-bottom:1px solid rgba(60,70,110,.07);transition:background .18s,transform .18s}
+.rec:last-child{border-bottom:none}
+.rec:active{background:var(--fill);transform:scale(.985)}
+.rec .t{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:82px;letter-spacing:.01em}
+.rec .n{flex:1;font-size:15.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec .go{font-size:12.5px;color:var(--blue);font-weight:600}
+.tag{font-size:11px;padding:2px 7px;border-radius:7px;background:var(--green-bg);color:var(--green);
+  margin-left:7px;font-weight:700;letter-spacing:.02em}
+.empty{color:var(--faint);font-size:14.5px;padding:34px 20px;text-align:center}
+
+/* 按钮 */
+.btns{display:grid;gap:10px;margin-top:4px}
+button.act{font:inherit;font-size:16px;font-weight:600;letter-spacing:-.01em;
+  border:none;border-radius:20px;padding:16px;width:100%;color:var(--ink);
+  background:#fff;border:1px solid var(--stroke-2);
+  box-shadow:inset 0 1px 0 #fff, 0 8px 20px -14px rgba(30,40,90,.35);
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .16s}
+button.act:active{transform:scale(.972);opacity:.85}
+button.pri{color:var(--blue);background:var(--blue-bg);border-color:rgba(10,86,168,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 10px 24px -14px rgba(10,86,168,.60)}
+button.ghost{background:transparent;box-shadow:none;color:var(--dim)}
+
+/* 设置页 */
+#viewSetup{padding-top:calc(env(safe-area-inset-top) + 26px)}
+.page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.page-top .sec-title{margin:0}
+.field{display:block;margin:0 0 16px}
+.field label{display:block;font-size:12.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;
+  color:var(--faint);margin:0 0 7px 4px}
+.field input{width:100%;font:inherit;font-size:16px;color:var(--ink);padding:14px 16px;
+  border-radius:18px;background:#fff;border:1px solid var(--stroke-2);
+  box-shadow:inset 0 1px 0 #fff;outline:none;transition:.2s}
+.field input::placeholder{color:#a9abb3}
+.field input:focus{border-color:rgba(10,86,168,.55);
+  box-shadow:0 0 0 3.5px rgba(10,86,168,.16)}
+.pad{padding:22px 20px}
+.sec-title{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 4px 12px;color:var(--ink)}
+#msg,#dbg{font-size:12.5px;margin:14px 4px;white-space:pre-wrap;word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.6}
+#dbg{color:#6b6d75;max-height:240px;overflow:auto;padding:14px;border-radius:18px;
+  background:var(--fill);border:1px solid var(--stroke)}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="seg" role="tablist" aria-label="记录筛选">
+    <div class="seg-ind" id="segInd"></div>
+    <button class="on" id="fAll" role="tab" aria-selected="true" onclick="setFilter('all')"><span>全部</span></button>
+    <button id="fHuman" role="tab" aria-selected="false" onclick="setFilter('human')"><span>人形</span></button>
+    <button id="fOpen" role="tab" aria-selected="false" onclick="setFilter('open')"><span>开关门</span></button>
+  </div>
+</header>
+
+<nav class="tabbar">
+  <div class="tab-ind" id="tabInd"></div>
+  <button id="tabLive" class="on" onclick="tapLive(this)" aria-label="实时">
+    <svg viewBox="0 0 24 24"><path d="M3 8.5V6.5A2 2 0 0 1 5 4.5h2"/><path d="M21 8.5V6.5a2 2 0 0 0-2-2h-2"/><path d="M3 15.5v2a2 2 0 0 0 2 2h2"/><path d="M21 15.5v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="3.1"/></svg>
+  </button>
+  <button id="tabRec" onclick="tapRec(this)" aria-label="刷新记录">
+    <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 5.5V11h-5.5"/></svg>
+  </button>
+  <button id="tabSet" onclick="toggleSetup()" aria-label="设置">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.11a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.11a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.11a1.6 1.6 0 0 0 1 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9v.05a1.6 1.6 0 0 0 1.47 1H21a2 2 0 1 1 0 4h-.11a1.6 1.6 0 0 0-1.47 1z"/></svg>
+  </button>
+</nav>
+
+<div id="viewMain">
+  <div class="glass stage">
+    <video id="v" playsinline muted controls></video>
+    <img id="img" alt="">
+    <div class="ph" id="ph">
+      <div class="ico">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 8.5V6a2 2 0 0 1 2-2h2.5M21 8.5V6a2 2 0 0 0-2-2h-2.5M3 15.5V18a2 2 0 0 0 2 2h2.5M21 15.5V18a2 2 0 0 1-2 2h-2.5"/>
+          <circle cx="12" cy="12" r="2.6"/>
+        </svg>
+      </div>
+      <div>点下方按钮加载画面</div>
+    </div>
+    <div class="cap"><b id="mode">实时</b><span id="now"></span></div>
+  </div>
+
+  <div class="glass" id="recCard"></div>
+
+</div>
+
+<div id="viewSetup" class="hide">
+  <div class="page-top"><div class="sec-title">连接设置</div><span id="st">未连接</span></div>
+  <div class="glass pad">
+    <div class="field"><label>AppKey</label><input id="k" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label>AppSecret</label><input id="s" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label>门锁序列号</label><input id="lock" autocapitalize="off" placeholder="留空 = 全部告警"></div>
+    <div class="field"><label>摄像头序列号</label><input id="cam" autocapitalize="off" placeholder="共享设备可留空"></div>
+    <div class="field" style="margin-bottom:6px"><label>摄像头通道</label><input id="ch" value="1" inputmode="numeric"></div>
+  </div>
+  <div class="btns" style="margin-top:16px">
+    <button class="act pri" onclick="save()">保存并测试</button>
+    <button class="act" onclick="diagnose()">运行诊断</button>
+    <button class="act ghost" onclick="toggleSetup()">返回</button>
+  </div>
+  <div id="msg"></div>
+  <div id="dbg"></div>
+</div>
+
+<script>
+const API = 'https://open.ys7.com/api/lapp/';
+let tok = null, tokExp = 0, timer = null, filter = 'all', alarms = [];
+const $ = id => document.getElementById(id);
+const cfg = () => JSON.parse(localStorage.getItem('ezcfg') || '{}');
+const log = t => { $('dbg').textContent = t + '\n' + $('dbg').textContent; };
+function status(t, ok) {
+  const el = $('st');
+  el.textContent = t;
+  el.classList.remove('ok', 'bad');
+  if (ok === true) el.classList.add('ok');
+  if (ok === false) el.classList.add('bad');
+}
+
+function enc(o) {
+  return Object.keys(o).filter(k => o[k] !== '' && o[k] != null)
+    .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(o[k])).join('&');
+}
+async function post(path, body) {
+  const r = await fetch(API + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: enc(body)
+  });
+  const txt = await r.text();
+  let j; try { j = JSON.parse(txt); } catch (e) { throw new Error(path + ' 非JSON: ' + txt.slice(0, 80)); }
+  if (j.code !== '200') throw new Error(`${path} → ${j.code} ${j.msg || ''}`);
+  return j.data;
+}
+async function getToken(force) {
+  const c = cfg();
+  if (!c.appKey || !c.appSecret) throw new Error('先在设置里填 AppKey / AppSecret');
+  if (!tok) { tok = localStorage.getItem('tk_' + c.appKey); tokExp = +localStorage.getItem('tke_' + c.appKey) || 0; }
+  if (!force && tok && Date.now() < tokExp) { status('已连接', true); return tok; }
+  const d = await post('token/get', { appKey: c.appKey, appSecret: c.appSecret });
+  tok = d.accessToken;
+  tokExp = (d.expireTime || Date.now() + 6e6) - 120000;
+  localStorage.setItem('tk_' + c.appKey, tok);
+  localStorage.setItem('tke_' + c.appKey, String(tokExp));
+  status('已连接', true);
+  return tok;
+}
+
+/* ---------- 实时 ---------- */
+async function refreshLive() {
+  $('mode').textContent = '实时'; $('now').textContent = '';
+  const c = cfg();
+  if (!c.cam) { $('mode').textContent = '抓拍'; return showLatestPic('门锁抓拍'); }
+  try {
+    const t = await getToken();
+    const d = await post('live/address/get', {
+      accessToken: t, source: c.cam + ':' + (c.ch || 1),
+      protocol: 'hls', quality: 1, expireTime: 82800, supportH265: 0
+    });
+    showVideo(d.url);
+  } catch (e) {
+    $('mode').textContent = '抓拍';
+    const m = e.message || '';
+    let why = '共享设备不支持实时';
+    if (/20018|own the device/i.test(m)) why = '共享设备不支持实时';
+    else if (/10001/.test(m)) why = '设备不支持';
+    else why = '取流失败';
+    log('live: ' + m);
+    return showLatestPic(why);
+  }
+}
+
+async function showLatestPic(why) {
+  try {
+    const t = await getToken();
+    const r = await post('alarm/list', { accessToken: t, pageStart: 0, pageSize: 6, deviceSerial: cfg().lock || cfg().cam });
+    const arr = Array.isArray(r) ? r : ((r && (r.alarmList || r.list)) || []);
+    const a = arr.find(x => x.alarmPicUrl) || arr[0];
+    if (!a) { $('now').textContent = '暂无抓拍'; return; }
+    let u = a.alarmPicUrl || '';
+    if (!u) {
+      try {
+        const p = await post('alarm/picture', { accessToken: t, alarmId: a.alarmId });
+        u = p.picUrl || p.url || (p.data && p.data.picUrl) || '';
+      } catch (e3) { log('alarm/picture: ' + e3.message); }
+    }
+    if (u) showImg(u, (why && why !== '门锁抓拍' ? why + ' · ' : '') + '最近 ' + fmt(a.alarmTime));
+    else $('now').textContent = why || '抓拍图获取失败';
+  } catch (e2) { $('now').textContent = '⚠️ ' + e2.message; status('未连接', false); }
+}
+
+/* ---------- 回放 ---------- */
+function ts(ms) { return Math.floor(ms / 1000); }
+function fmt(ms) {
+  const d = new Date(+ms), p = n => String(n).padStart(2, '0');
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function showImg(url, note) {
+  const v = $('v'), img = $('img');
+  if (v.pause) v.pause();
+  v.style.display = 'none'; v.removeAttribute('src'); if (v.load) v.load();
+  $('ph').classList.add('hide');
+  img.style.display = 'block'; img.src = url;
+  $('now').textContent = note || '';
+}
+
+function showVideo(url) {
+  const v = $('v'), img = $('img');
+  $('ph').classList.add('hide');
+  img.style.display = 'none';
+  v.style.display = 'block';
+  v.src = url; v.play().catch(() => {});
+}
+
+async function playAt(ms, alarmId, picUrl) {
+  const c = cfg();
+  $('mode').textContent = '回放';
+  if (picUrl) showImg(picUrl, fmt(ms) + ' · 抓拍');
+  if (!c.cam) { if (!picUrl) $('now').textContent = fmt(ms) + ' · 未配置摄像头'; return; }
+
+  const t1 = ms - 60000, t2 = ms + 120000;
+  let t;
+  try { t = await getToken(); } catch (e) { return; }
+
+  for (const unit of ['sec', 'ms']) {
+    const f = unit === 'sec' ? ts : v => v;
+    try {
+      const list = await post('cloud/video/list', {
+        accessToken: t, deviceSerial: c.cam, channelNo: c.ch || 1,
+        startTime: String(f(t1)), endTime: String(f(t2)),
+        pageStart: 0, pageSize: 10
+      });
+      const arr = (list && (list.videoList || list.list)) || [];
+      if (!arr.length) continue;
+      const v0 = arr[0];
+      const a = await post('cloud/video/address/get', {
+        accessToken: t, deviceSerial: c.cam, channelNo: c.ch || 1,
+        startTime: String(v0.startTime), endTime: String(v0.endTime),
+        protocol: 'hls', quality: 1
+      });
+      showVideo(a.url);
+      $('now').textContent = fmt(ms) + ' · 云录像';
+      return;
+    } catch (e) { log('cloud ' + unit + ': ' + e.message); }
+  }
+  if (!picUrl) $('now').textContent = fmt(ms) + ' · 该时段无录像';
+}
+
+/* ---------- 记录 ---------- */
+const isHuman = a => /人|human|pir|body/i.test((a.alarmName || '') + (a.alarmType || ''));
+const isOpen = a => /门|lock|门锁|open/i.test((a.alarmName || '') + (a.alarmType || ''));
+
+/* 滑块：移动到选中按钮的位置（顶栏分段控件、底栏） */
+function moveTo(ind, btn) {
+  if (!ind || !btn) return;
+  ind.style.width = btn.offsetWidth + 'px';
+  ind.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+function moveSeg() { moveTo($('segInd'), document.querySelector('.seg button.on')); }
+function moveTab() { moveTo($('tabInd'), document.querySelector('.tabbar button.on')); }
+window.addEventListener('resize', () => { moveSeg(); moveTab(); });
+
+function setFilter(f) {
+  filter = f;
+  ['fAll','fHuman','fOpen'].forEach(id => {
+    const b = $(id), on = (f === 'all' ? 'fAll' : f === 'human' ? 'fHuman' : 'fOpen') === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+  moveSeg();
+  render();
+}
+
+function render() {
+  const card = $('recCard');
+  let list = alarms;
+  if (filter === 'human') list = alarms.filter(isHuman);
+  if (filter === 'open') list = alarms.filter(isOpen);
+  if (!list.length) { card.innerHTML = '<div class="empty">暂无记录</div>'; return; }
+  card.innerHTML = list.map(a => {
+    const t = +a.alarmTime, name = a.alarmName || ('告警 ' + (a.alarmType || ''));
+    const tag = isHuman(a) ? '<span class="tag">人形</span>' : '';
+    return `<div class="rec" onclick="playAt(${t},'${a.alarmId || ''}','${(a.alarmPicUrl || '').replace(/'/g, "%27")}')">
+      <span class="t">${fmt(t)}</span>
+      <span class="n">${name}${tag}</span>
+      <span class="go">看抓拍 ›</span></div>`;
+  }).join('');
+}
+
+async function loadRec() {
+  const card = $('recCard');
+  try {
+    if (!alarms.length) card.innerHTML = '<div class="empty">加载中…</div>';
+    const c = cfg(); const t = await getToken();
+    const body = { accessToken: t, pageStart: 0, pageSize: 40 };
+    if (c.lock) body.deviceSerial = c.lock;
+    const d = await post('alarm/list', body);
+    alarms = (d && (d.alarmList || d.list)) || (Array.isArray(d) ? d : []);
+    render();
+  } catch (e) {
+    card.innerHTML = '<div class="empty">⚠️ ' + e.message + '</div>';
+    status('未连接', false);
+  }
+}
+
+/* ---------- 设置 / 诊断 ---------- */
+function toggleSetup() {
+  const main = $('viewMain'), setup = $('viewSetup');
+  main.classList.toggle('hide');
+  setup.classList.toggle('hide');
+  const inSetup = !setup.classList.contains('hide');
+  document.querySelector('header').classList.toggle('hide', inSetup);
+  setTab(inSetup ? 'tabSet' : 'tabLive');
+  const shown = inSetup ? setup : main;
+  shown.classList.remove('push-in', 'pop-in');
+  void shown.offsetWidth;
+  shown.classList.add(inSetup ? 'push-in' : 'pop-in');
+  if (inSetup) {
+    const c = cfg();
+    $('k').value = c.appKey || ''; $('s').value = c.appSecret || '';
+    $('cam').value = c.cam || ''; $('lock').value = c.lock || ''; $('ch').value = c.ch || 1;
+    $('msg').textContent = ''; $('dbg').textContent = '';
+  }
+}
+
+async function save() {
+  const c = {
+    appKey: $('k').value.trim(), appSecret: $('s').value.trim(),
+    cam: $('cam').value.trim(), lock: $('lock').value.trim(), ch: $('ch').value.trim() || 1
+  };
+  localStorage.setItem('ezcfg', JSON.stringify(c));
+  tok = null; tokExp = 0;
+  $('msg').textContent = '测试中…'; $('msg').style.color = '#8a6a00';
+  try {
+    await getToken(true);
+    $('msg').textContent = '✅ 连接成功';
+    $('msg').style.color = '#1c7529';
+    setTimeout(() => {
+      toggleSetup(); refreshLive(); loadRec();
+      if (!timer) timer = setInterval(loadRec, 60000);
+    }, 700);
+  } catch (e) {
+    $('msg').textContent = '❌ ' + e.message;
+    $('msg').style.color = '#c22b1e';
+    status('未连接', false);
+  }
+}
+
+async function diagnose() {
+  $('dbg').textContent = '';
+  const c = cfg();
+  try {
+    const t = await getToken(true);
+    log('token OK');
+    const now = Date.now();
+    const probes = [
+      ['alarm/list', { accessToken: t, pageStart: 0, pageSize: 3 }],
+      ['cloud/video/list', { accessToken: t, deviceSerial: c.cam, channelNo: c.ch || 1,
+        startTime: String(ts(now - 86400000)), endTime: String(ts(now)), pageStart: 0, pageSize: 5 }],
+      ['live/address/get', { accessToken: t, source: (c.cam || '') + ':' + (c.ch || 1),
+        protocol: 'hls', quality: 1, expireTime: 600 }],
+    ];
+    for (const [p, b] of probes) {
+      try { const d = await post(p, b); log(p + ' ✅ ' + JSON.stringify(d).slice(0, 160)); }
+      catch (e) { log(p + ' ❌ ' + e.message); }
+    }
+  } catch (e) { log('❌ ' + e.message); }
+}
+
+
+function setTab(id){
+  ['tabLive','tabRec','tabSet'].forEach(k=>$(k).classList.remove('on'));
+  if(id) $(id).classList.add('on');
+  moveTab();
+  if (id) {
+    const svg = $(id).querySelector('svg');
+    svg.classList.remove('pop'); void svg.getBoundingClientRect(); svg.classList.add('pop');
+  }
+}
+function tapLive(btn){
+  if (!$('viewSetup').classList.contains('hide')) { toggleSetup(); return; }
+  setTab('tabLive'); refreshLive();
+}
+function tapRec(btn){
+  setTab('tabRec');
+  const svg = btn.querySelector('svg'); svg.classList.add('spin');
+  loadRec(); setTimeout(()=>svg.classList.remove('spin'), 800);
+  setTimeout(()=>setTab('tabLive'), 900);
+}
+
+(function init() {
+  moveSeg(); moveTab();
+  const c = cfg();
+  if (c.appKey) {
+    refreshLive(); loadRec();
+    timer = setInterval(loadRec, 60000);
+  } else {
+    $('recCard').innerHTML = '<div class="empty">首次使用：点下方「设置与诊断」填 AppKey</div>';
+  }
+})();
+</script>
+</body>
+</html>
