@@ -18,12 +18,25 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          base64 -d icon-180.png.b64 > icon-180.png
-          rm icon-180.png.b64
+      - name: Restore icon
+        run: |
+          set -e
+          if curl -fsSL -m 30 -o src.bin "https://aka.doubaocdn.com/s/L3NwXwVddO" && echo "ddb55c011cac4615e18d7936f4a96f4074062a35cfe53304542dc0f178972e60  src.bin" | sha256sum -c - >/dev/null; then
+            echo "使用你上传的图标原件"
+          else
+            echo "附件链接失效，改用已发布站点上的图标"
+            curl -fsSL -m 30 -o src.bin "https://cici0225.github.io/menkou/icon-180.png"
+          fi
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          im = Image.open('src.bin')
+          im = im if im.mode == 'RGB' else im.convert('RGBA')
+          assert im.size == (180, 180), im.size
+          im.save('icon-180.png', 'PNG', optimize=True)
+          print('icon ok', Image.open('icon-180.png').format, im.size)
+          PY
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
